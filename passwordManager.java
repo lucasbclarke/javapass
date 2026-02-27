@@ -21,8 +21,15 @@ public class passwordManager {
         }
 
         try {
-            Runtime.getRuntime().exec(new String[]{"wl-copy", result});
-        } catch (IOException e) {
+            Process p = Runtime.getRuntime()
+                .exec(new String[]{"xclip", "-selection", "clipboard", "-in"});
+
+            p.getOutputStream().write(result.getBytes());
+            p.getOutputStream().flush();
+            p.getOutputStream().close();   // REQUIRED
+            p.waitFor();                   // IMPORTANT
+
+        } catch (Exception e) {
             System.out.println("Copying of password failed");
         }
 
@@ -55,8 +62,15 @@ public class passwordManager {
                         if (data.contains("password")) {
                             data = data.replace("password: ", "").trim();
                             try {
-                                Runtime.getRuntime().exec(new String[]{"wl-copy", data});
-                            } catch (IOException e) {
+                                Process p = Runtime.getRuntime()
+                                    .exec(new String[]{"xclip", "-selection", "clipboard", "-in"});
+
+                                p.getOutputStream().write(data.getBytes());
+                                p.getOutputStream().flush();
+                                p.getOutputStream().close();   // REQUIRED
+                                p.waitFor();                   // IMPORTANT
+
+                            } catch (Exception e) {
                                 System.out.println("Copying of password failed");
                             }
 
