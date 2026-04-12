@@ -1,6 +1,6 @@
-### javapass
+### Javapass: Secure Credential Manager
 
-javapass is a simple password generation and management tool. javapass has two commands "generate" and "find".
+Javapass is a simple password generation and management tool. javapass has two commands "generate" and "find".
 - Generate: Creates a new password based on a random selection of all lower and upcase case letters, all numbers and all symbols able to be printed from a standard keyboard.
             This password is always 20 characters long and after generation, is copied into the users clipboard using wl-copy and a notification is provided through notify-send.
 
