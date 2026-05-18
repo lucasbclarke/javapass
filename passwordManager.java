@@ -1,13 +1,26 @@
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.io.IOException;
 import java.util.Random;
-import java.util.Scanner;
 
 public class passwordManager {
+    private static void copyToClipboard(String data) {
+        try {
+            Process p = Runtime.getRuntime().exec(new String[]{"wl-copy", "--paste-once"});
+            OutputStream os = p.getOutputStream();
+            os.write(data.getBytes(StandardCharsets.UTF_8));
+            os.close();
+            p.waitFor();
+        } catch (IOException e) {
+            System.out.println("Copying of password failed");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            System.out.println("Copying of password failed");
+        }
+    }
+
     private static void generatePassword() {
         String CHARACTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
         Random random = new Random();
@@ -20,16 +33,12 @@ public class passwordManager {
             result = result + randomStr;
         }
 
-        try {
-            Runtime.getRuntime().exec(new String[]{"wl-copy", result});
-        } catch (IOException e) {
-            System.out.println("Copying of password failed");
-        }
+        copyToClipboard(result);
 
         try {
             Runtime.getRuntime().exec(new String[]{"notify-send", "Password Generation Complete", "Your password has been generated successfully and is ready for use in your clipboard"});
         } catch (IOException e) {
-            System.out.println("Sending of notifiction failed");
+            System.out.println("Sending of notification failed");
         }
 
     }
@@ -37,11 +46,12 @@ public class passwordManager {
     private static void findPassword(String service, String secretPath) {
         boolean serviceFound = false;
         int linesAfterMatch = 0;
-        Process proc = null;
+        Process proc;
         try {
             proc = Runtime.getRuntime().exec(new String[]{"sops", "-d", secretPath});
         } catch (IOException e) {
-            System.out.println("Retrival of passwords failed");
+            System.out.println("Retrieval of passwords failed");
+            return;
         }
 
         BufferedReader stdInput = new BufferedReader(new InputStreamReader(proc.getInputStream()));
@@ -53,17 +63,13 @@ public class passwordManager {
 
                     if (linesAfterMatch == 2) {
                         if (data.contains("password")) {
-                            data = data.replace("password: ", "").trim();
-                            try {
-                                Runtime.getRuntime().exec(new String[]{"wl-copy", data});
-                            } catch (IOException e) {
-                                System.out.println("Copying of password failed");
-                            }
+                            String password = data.replace("password: ", "").trim().replaceAll("^[\"']|[\"']$", "");
+                            copyToClipboard(password);
 
                             try {
                                 Runtime.getRuntime().exec(new String[]{"notify-send", "Password Generation Complete", "Your password has been found successfully and is ready for use in your clipboard"});
                             } catch (IOException e) {
-                                System.out.println("Sending of notifiction failed");
+                                System.out.println("Sending of notification failed");
                             }
                         }
                         break;
@@ -73,9 +79,9 @@ public class passwordManager {
                 }
             }
 
-            //if (!serviceFound) {
-            //    System.out.println("You have not provided a valid service as the second argument");
-            //} 
+            if (!serviceFound) {
+                System.out.println("You have not provided a valid service as the second argument");
+            }
 
         } catch (IOException e) {
             System.out.println("Data has failed to be read correctly");
@@ -89,61 +95,18 @@ public class passwordManager {
                     generatePassword();
                     break;
                 case "find":
-                    if (args[1].length() > 0) {
-                        if (args.length >= 3 && args[2].length() > 0) {
-                            Path path = Paths.get("/tmp", "secrets-location");
-                            if (Files.exists(path)) {
-                                System.out.println("A previously used secrets location has been found, would you like this to be used instead of the location provided? (y/n)");
-                                BufferedReader reader = new BufferedReader(new InputStreamReader(System.in));
-                                String input = reader.readLine();
-                                if (input.contains("y")) {
-                                    try (Scanner fsc = new Scanner(path)) {
-                                        while(fsc.hasNextLine()) {
-                                            String line = fsc.nextLine().trim();
-                                            findPassword(args[1], line);
-                                        }
-                                    } catch (IOException e) {
-                                        e.printStackTrace();
-                                    }
-                                } else if (input.contains("n")) {
-                                    findPassword(args[1], args[2]);
-                                } else {
-                                    System.out.println("Please type y or n to confirm selection");
-                                }
-                            } else {
-                                try {
-                                    Files.createFile(path);
-                                    Files.writeString(path, args[2]);
-                                    findPassword(args[1], args[2]);
-                                } catch (IOException e) {
-                                    e.printStackTrace();
-                                }
-                            }
-                        } else {
-                            Path path = Paths.get("/tmp", "secrets-location");
-                            if (Files.exists(path)) {
-                                try (Scanner sc = new Scanner(path)) {
-                                    while(sc.hasNextLine()) {
-                                        String line = sc.nextLine().trim();
-                                        findPassword(args[1], line);
-                                    }
-                                } catch (IOException e) {
-                                    e.printStackTrace();
-                                }
-                            } else {
-                                System.out.println("Secrets location is incorrect or not provided");
-                            }
-                        }
+                    if (args.length >= 3 && args[1].length() > 0 && args[2].length() > 0) {
+                        findPassword(args[1], args[2]);
                     } else {
-                        System.out.println("Service is incorrect or not provided");
-                    } 
+                        System.out.println("Usage: javapass find <service> <secrets-file>");
+                    }
                     break;
                 default:
-                    System.out.println("Incorrect argument provided, availble arguments are generate and find");
+                    System.out.println("Incorrect argument provided, available arguments are generate and find");
                     break;
             }
         } else {
-            System.out.println("No argument provided, availble arguments are generate and find");
+            System.out.println("No argument provided, available arguments are generate and find");
         }
     }
 
